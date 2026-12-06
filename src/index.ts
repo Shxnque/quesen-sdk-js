@@ -76,8 +76,12 @@ export {
   verifyReceipt,
   requireReceipt,
   canonicalReceiptBytes,
+  parseKeySet,
+  fetchKeySet,
+  verificationToJSON,
+  ENVELOPE_FIELDS,
 } from "./receipt.js";
-export type { ReceiptVerification } from "./receipt.js";
+export type { ReceiptVerification, VerifyReceiptOptions, VerificationKey } from "./receipt.js";
 
 export { replay } from "./replay.js";
 export {
@@ -102,7 +106,13 @@ export {
   inputSnapshotHash as referenceInputSnapshotHash,
   TscReferenceError,
   REFERENCE_VERSION,
+  RULESET_ID,
+  RULESET_VERSION,
+  rulesetIdentity,
+  parseRegistry,
+  verifyAttestation,
+  ed25519Verify,
 } from "./reference.js";
-export type { ReferenceResult } from "./reference.js";
+export type { ReferenceResult, EvaluateOptions, Registry } from "./reference.js";
 
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";

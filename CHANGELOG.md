@@ -4,6 +4,38 @@ All notable changes to `quesen-sdk` (JavaScript / TypeScript) will be documented
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] — 2026-12-06 · Receipt authentication enforced; evaluator brought to engine 1.11.0
+
+### Security
+- **`requireReceipt()` now refuses a receipt that is not cryptographically
+  authenticated.** Before, an unsigned receipt passed `requireReceipt()`, so removing the
+  signature from a receipt was enough to get it accepted. Pass `requireReceipt(v, { signature: false })`
+  to accept unauthenticated receipts knowingly. **Behaviour change.**
+- **New `quesen-verify` command.** Exits 0 only when a signature verified; `--allow-unsigned`
+  exits 0 for an unauthenticated receipt and the output still says `"authenticated": false`.
+- **Receipt v2 (`envelope`) is verified**, including a field-by-field comparison of the
+  visible receipt with the signed payload. Before, the SDK ignored the envelope and checked
+  only the four v1 fields, so `risk_score`, `tags`, `trust_assessment`, `ruleset` and
+  `issued_at` could be altered without detection.
+- New options: `keys` (published key set; unknown key id is a failure), `expectedKeyId`,
+  `requireSignature`, `requireVersion`. New helpers `parseKeySet`, `fetchKeySet`.
+- A receipt signed by a retired key is accepted only if `issued_at` precedes `retired_at`.
+
+### Changed
+- **`reference.ts` implements ruleset 2026.12.1** and is tested against the shared
+  conformance kit. The previous version agreed with the hosted engine on 12
+  of 42 matrix cases: it still treated `attestation.verified: true` and
+  `provenance.source: trusted_metadata` as proof. `replay()` results therefore change for
+  any request that relied on a caller-declared attestation (PASS becomes REVIEW or BLOCK,
+  as on the engine).
+- `verifyReceipt` reports `structuralValid`, `signatureAuthentic`, `inputIntegrity`,
+  `decisionReproducible`, `policyProvenance`, `receiptVersion`, `keyId`, `keyStatus`.
+  The recompute now also compares `risk_score`, `confidence`, `tags`, `trust_assessment`
+  and the ruleset identity when the receipt carries them.
+- Input hashing serializes `signals.engagement_ratio` the way the engine does (`1` hashes
+  as `1.0`); before, such a request produced a different `input_snapshot_hash` than the engine.
+- `package.json` repository URL normalized to `git+https://…` (matches the published mirror).
+
 ## [0.8.0] — 2026-10-03 · Admissibility (constraint-bound authority · ADR-052)
 
 ### Added
@@ -100,7 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never references them keeps compiling and running unchanged.
 
 ### Cross-references
-- Engine ADR: `Shxnque/Quesen-sib/enshrine/066-adr-041-receipt-provenance.md`
+- Engine ADR: ADR-041 (receipt provenance); public docs at https://github.com/Shxnque/quesen
 - Public API contract: https://github.com/Shxnque/quesen/blob/main/docs/api-reference.md#receipt-provenance-v110
 - Engine tag: [`v1.10.0-rc1`](https://github.com/Shxnque/quesen)
 

@@ -28,7 +28,7 @@ if (verdict.decision === "SKIP") return; // respect the deterministic answer
 
 ---
 
-**Status:** v0.4.0 · tracks Quesen engine v1.10.0 (+ TSC v2 agent firewall) · backward compatible with every deployed engine version.
+**Status:** v0.9.0 · tested against Quesen engine v1.11.0 (TSC v2, ruleset 2026.12.1, receipt v1 + v2).
 
 ---
 
@@ -127,28 +127,82 @@ Builders: `dataEgressContext(...)`, `toolCallContext(...)`, `paymentContext(...)
 Full [Typed Security Context schema](https://github.com/Shxnque/quesen/tree/main/docs/security-context).
 Runnable demo: [`examples/agent_firewall.ts`](examples/agent_firewall.ts).
 
-### Offline verdict replay — recompute without trusting us (v0.6.0)
+### Verifying a receipt (v0.9.0)
 
-Recompute the decision on the caller's machine — **zero network, zero dependency** (Node's
-built-in crypto only) — and assert a live receipt is independently reproducible. This is the
-JS-ecosystem answer to the adoption blocker serious integrators kept raising.
+A receipt is checked along five separate dimensions; none implies another:
+
+| Field | Question it answers | Needs |
+| --- | --- | --- |
+| `structuralValid` | Does the receipt carry a decision and an input hash at all? | nothing |
+| `signatureAuthentic` | Did the holder of a key **you** trust produce these bytes? | a public key or key set |
+| `inputIntegrity` | Is `input_snapshot_hash` the hash of the request you hold? | the original request |
+| `decisionReproducible` | Does the public reference evaluator reach the same decision, reasons, scores and trust assessment? | the original request |
+| `policyProvenance` | Is the ruleset named in the receipt covered by a verified signature (`signed`), merely stated (`unsigned_claim`), or missing (`absent`)? | — |
+
+`authenticated` is `true` only when a signature actually verified. An unsigned receipt, or
+a signed receipt checked without a key, is **not** cryptographically authenticated, and
+`requireReceipt()` refuses it.
 
 ```ts
-import { replay, verifyReceipt, dataEgressContext, QuesenFirewall } from "quesen-sdk";
+import { fetchKeySet, verifyReceipt, requireReceipt } from "quesen-sdk";
 
-const local = replay(dataEgressContext({ dataClasses: ["secret"], to: "https://x" }));
-// { ok: true, decision: "BLOCK", reason_codes: ["EGRESS_SECRET_UNTRUSTED"], input_snapshot_hash: "<sha256>" }
+const keys = await fetchKeySet("https://api.senueren.co.za"); // /.well-known/quesen-keys.json, https only
 
-const fw = await QuesenFirewall.sandbox("https://<engine>");
-const ctx = dataEgressContext({ dataClasses: ["secret"], to: "https://x" });
-const decision = await fw.check({ action: "send_data", target: "https://x", dataClass: "secret" });
-const v = verifyReceipt(decision, { recomputeRequest: ctx });
-v.recomputed; // true -> decision + reasons + input_snapshot_hash reproduced offline
+const v = verifyReceipt(receipt, {
+  keys,
+  expectedKeyId: "tsc-ed25519-prod-1", // pin the key id you expect
+  requireSignature: true,              // a stripped signature is a failure, not "unsigned"
+  requireVersion: 2,                   // refuse a receipt reduced to the narrower v1 signature
+  recomputeRequest: request,           // optional: adds inputIntegrity + decisionReproducible
+});
+requireReceipt(v); // throws unless everything checked passed AND a signature verified
 ```
 
-Byte-for-byte identical to the Python SDK and the engine (a parity test binds the reference
-to the engine). Reproduces the **contract-level** decision/reasons/hash for the
-egress/authority subset — not the production risk weighting/thresholds.
+Fetching keys from the host that issued the receipt only shows that the receipt and the
+key agree. Pin `expectedKeyId` (or compare `public_key_hex` with a value obtained another
+way) if you need to detect a substituted key.
+
+- **v2** (`envelope`): the signature covers every security-relevant field plus `request_id`
+  and `issued_at`; each top-level field is then compared with the signed payload.
+- **v1** (`signature`): covers `decision`, `input_snapshot_hash`, `commit_sha`, `reasons`
+  only. Its preimage depends on the key order inside each `reasons` entry as received;
+  verify the receipt as parsed, do not re-sort it first.
+
+Command line (exit 0 only if a signature verified; 1 otherwise; 2 on usage errors):
+
+```bash
+npx quesen-verify receipt.json --keys-url https://api.senueren.co.za --key-id tsc-ed25519-prod-1 \
+    --require-version 2 --request request.json
+```
+
+### Offline replay
+
+```ts
+import { replay, dataEgressContext } from "quesen-sdk";
+
+const local = replay(dataEgressContext({ dataClasses: ["secret"], to: "https://x" }));
+// { ok: true, decision: "BLOCK", reason_codes: ["EGRESS_SECRET_UNTRUSTED"], input_snapshot_hash: "<sha256>", ... }
+```
+
+`src/reference.ts` is a hand port of the public reference evaluator (ruleset 2026.12.1).
+It is held to the same conformance kit as the Python SDK, the public evaluator and the
+engine (`tests/fixtures/egress_authority_conformance.json`: 84 cases, 42 of them requests
+sent to the hosted engine 1.11.0 with the results it returned). `yarn test` fails on any
+difference.
+
+Limits:
+
+- The request cannot grant itself authority. `attestation.verified: true`,
+  `provenance.source: trusted_metadata` and `destination_trust: trusted` are caller claims
+  and change nothing. Only an attestation token signed by an operator-registered attester
+  is accepted.
+- A request carrying such a token is reproducible only with the same registry and
+  evaluation time (`replay(ctx, { registry, nowTs })`).
+- `JSON.parse` cannot tell `1.0` from `1`, and the engine hashes floats as Python prints
+  them. `signals.engagement_ratio` is handled. A float with an integer value nested inside
+  the free-form `signals.onchain` object cannot be, so for such a request the input hash
+  computed here differs from the engine's and `inputIntegrity` reports `false`.
+- Reproducing a decision does not show who issued a receipt. That is the signature check.
 
 ### Receipt provenance (v1.10, tracked in SDK v0.2.0)
 

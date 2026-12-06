@@ -10,14 +10,15 @@
  *   const local = replay(dataEgressContext({ dataClasses: ["secret"], to: "https://x" }));
  *   // { ok: true, decision: "BLOCK", reason_codes: ["EGRESS_SECRET_UNTRUSTED"], input_snapshot_hash: ... }
  *
- * Honest boundary: reproduces the *contract-level* decision/reasons/hash for the
- * egress/authority subset, NOT the production risk weighting/thresholds.
+ * Boundary: a request that carries an attestation token is only reproducible with the same
+ * attester registry and evaluation time the engine used (`registry`, `nowTs`). Reproducing
+ * a decision does not authenticate a receipt; use `verifyReceipt` with a key for that.
  */
 import { evaluate } from "./reference.js";
-import type { ReferenceResult } from "./reference.js";
+import type { EvaluateOptions, ReferenceResult } from "./reference.js";
 import type { TscContext } from "./tsc.js";
 
 /** Locally recompute the deterministic verdict for a TSC v2 context — offline. */
-export function replay(context: TscContext | Record<string, unknown>): ReferenceResult {
-  return evaluate(context);
+export function replay(context: TscContext | Record<string, unknown>, opts: EvaluateOptions = {}): ReferenceResult {
+  return evaluate(context, opts);
 }

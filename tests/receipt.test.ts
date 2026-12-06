@@ -3,12 +3,14 @@ import { generateKeyPairSync, sign as edSign } from "node:crypto";
 import { verifyReceipt, requireReceipt, canonicalReceiptBytes } from "../src/receipt.js";
 
 describe("receipt verification", () => {
-  it("accepts an unsigned but structurally-sound receipt", () => {
+  it("reports an unsigned receipt as sound but not authenticated, and requireReceipt refuses it", () => {
     const v = verifyReceipt({ decision: "PASS", input_snapshot_hash: "a".repeat(64), commit_sha: "b".repeat(40) });
     expect(v.ok).toBe(true);
     expect(v.signed).toBe(false);
     expect(v.signatureValid).toBeNull();
-    requireReceipt(v);
+    expect(v.authenticated).toBe(false); // structurally fine is NOT authenticated
+    expect(() => requireReceipt(v)).toThrow(/not cryptographically authenticated/);
+    requireReceipt(v, { signature: false }); // explicit opt-out is the only way through
   });
 
   it("rejects a receipt with no input_snapshot_hash", () => {

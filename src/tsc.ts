@@ -66,6 +66,20 @@ export interface TscDecision {
   latency_ms: number;
   request_id: string;
   client_request_id?: string | null;
+  // ---- engine 1.11.0+ ----
+  /** The policy the engine actually applied. A caller-supplied `policy` label is echoed, never executed. */
+  effective_policy?: Record<string, unknown>;
+  /** {id, version, hash} of the ruleset that produced the decision. */
+  ruleset?: { id: string; version: string; hash: string };
+  /** What the engine could verify about attestation, provenance, authority and destination. */
+  trust_assessment?: Record<string, unknown>;
+  issued_at?: string;
+  /** Receipt v1: Ed25519 over {decision, input_snapshot_hash, commit_sha, reasons}. */
+  signature?: string;
+  signature_alg?: string;
+  key_id?: string;
+  /** Receipt v2: signature over every security-relevant field. Verify with `verifyReceipt`. */
+  envelope?: { version: number; alg: string; key_id: string; payload_b64: string; signature: string };
 }
 
 /** Thrown by requirePass() when the decision is not an explicit PASS. */
