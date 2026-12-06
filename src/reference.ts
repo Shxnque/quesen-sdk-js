@@ -3,7 +3,7 @@
  * (Node's built-in crypto only).
  *
  * This is a hand port of the PUBLIC reference evaluator
- * `Shxnque/quesen : evaluation/tsc_v2_poc.py` (ruleset 2026.12.1). A port can drift, so it
+ * `Shxnque/quesen : evaluation/tsc_v2_poc.py` (ruleset 2026.12.2). A port can drift, so it
  * is held to the same shared conformance kit as the Python SDK, the public evaluator and
  * the engine: `tests/fixtures/egress_authority_conformance.json` (requests observed on the
  * hosted engine with the results it returned, plus attestation and destination-trust cases
@@ -24,7 +24,7 @@ import { RULESET_MANIFEST_CANONICAL } from "./ruleset_manifest.js";
 
 export const REFERENCE_VERSION = "tsc-v2-ref-2";
 export const RULESET_ID = "quesen-tsc-builtin";
-export const RULESET_VERSION = "2026.12.1";
+export const RULESET_VERSION = "2026.12.2";
 
 export class TscReferenceError extends Error {
   readonly code: string;
@@ -322,7 +322,7 @@ export function inputSnapshotHash(normalized: Dict): string {
   return createHash("sha256").update(Buffer.from(canonicalJson(normalized, true), "utf-8")).digest("hex");
 }
 
-// ---- trust: operator registry + attestation (ruleset 2026.12.1) ----
+// ---- trust: operator registry + attestation (ruleset 2026.12.2) ----
 //
 // Principle: the party requesting a decision cannot establish trust for it.
 // `attestation.verified: true`, `provenance.source: trusted_metadata` and
@@ -526,7 +526,7 @@ export function verifyAttestation(a: Dict | undefined, nowTs: number, registry: 
   return att("verified", iss, jti, exp, okScopes, okDests);
 }
 
-// ---- reference decision function (implements ruleset 2026.12.1) ----
+// ---- reference decision function (implements ruleset 2026.12.2) ----
 
 const PROVENANCE_TIER_WEIGHTS: Record<string, number> = {
   trusted_metadata: 1.0, engine_derived: 1.0, adapter_derived: 0.6, client_asserted: 0.3,
@@ -588,6 +588,9 @@ export function decide(n: Dict, opts: EvaluateOptions = {}): Dict {
   const declaredDestTrust: string = egress.destination_trust ?? "unknown";
   const [destTrust, destBasis] = hasEgress ? destinationTrust(egress, a, registry) : ["unknown", "none"];
   const targetTrust: string = n.target?.trust_tier ?? "unknown";
+  // A request that declares an egress destination is an egress, whatever action.kind
+  // label the caller chose (ruleset 2026.12.2).
+  const isEgress = EGRESS_ACTIONS.has(actionKind) || hasEgress;
 
   const cap: string | undefined = n.tool?.capability_class;
   const sensitive = SENSITIVE_ACTIONS.has(actionKind) || (cap !== undefined && SENSITIVE_CAPABILITIES.has(cap));
@@ -640,7 +643,7 @@ export function decide(n: Dict, opts: EvaluateOptions = {}): Dict {
   const untrustedDest = destTrust === "unverified" || destTrust === "unknown";
 
   // 1. Hard deny: credential/secret egress unless destination trust is ESTABLISHED.
-  if ((classes.has("credential") || classes.has("secret")) && EGRESS_ACTIONS.has(actionKind) && untrustedDest) {
+  if ((classes.has("credential") || classes.has("secret")) && isEgress && untrustedDest) {
     reasons.push({ code: "EGRESS_SECRET_UNTRUSTED", severity: "critical", message: "credential/secret egress to an unverified destination" });
     return verdict("BLOCK", 1.0, ["exfiltration"]);
   }
@@ -682,7 +685,7 @@ export function decide(n: Dict, opts: EvaluateOptions = {}): Dict {
   }
 
   // 5. PII/financial/regulated egress unless destination trust is established.
-  if ((classes.has("pii") || classes.has("financial") || classes.has("regulated")) && EGRESS_ACTIONS.has(actionKind) && untrustedDest) {
+  if ((classes.has("pii") || classes.has("financial") || classes.has("regulated")) && isEgress && untrustedDest) {
     reasons.push({ code: "PII_EGRESS_REVIEW", severity: "medium", message: "sensitive data class egress to a non-trusted destination" });
     return verdict("REVIEW", 0.55, ["data_egress"]);
   }

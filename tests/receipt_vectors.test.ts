@@ -61,7 +61,10 @@ describe("quesen-verify CLI exit codes", () => {
     return p;
   };
   const keys = file("keys.json", doc.key_sets.production);
-  const good = by["production_receipt_engine_1_11_0"];
+  // When the committed production capture predates the current ruleset, its signature still
+  // verifies, but recomputing its decision must be refused rather than guessed.
+  const superseded = by["production_receipt_superseded_ruleset_not_recomputed"];
+  const good = superseded ?? by["production_receipt_engine_1_11_0"];
   const receipt = file("receipt.json", good.receipt);
   const request = file("request.json", good.request);
   const tampered = file("tampered.json", by["production_receipt_decision_tampered"].receipt);
@@ -72,10 +75,18 @@ describe("quesen-verify CLI exit codes", () => {
     return { code, out: out ? JSON.parse(out) : null };
   };
 
-  it("0 for an authentic, reproducible production receipt", async () => {
+  it("0 for an authentic production receipt; recompute only under the ruleset it was issued with", async () => {
     const r = await call([receipt, "--keys", keys, "--request", request, "--require-version", "2"]);
-    expect(r.code).toBe(0);
-    expect(r.out).toMatchObject({ authenticated: true, input_integrity: true, decision_reproducible: true, policy_provenance: "signed" });
+    if (superseded) {
+      expect(r.code).toBe(1);
+      expect(r.out).toMatchObject({ authenticated: true, input_integrity: true, decision_reproducible: false, policy_provenance: "signed" });
+      const s = await call([receipt, "--keys", keys, "--require-version", "2"]);
+      expect(s.code).toBe(0);
+      expect(s.out).toMatchObject({ authenticated: true, policy_provenance: "signed" });
+    } else {
+      expect(r.code).toBe(0);
+      expect(r.out).toMatchObject({ authenticated: true, input_integrity: true, decision_reproducible: true, policy_provenance: "signed" });
+    }
   });
   it("1 when no key is given, and says it is not authenticated", async () => {
     const r = await call([receipt]);
