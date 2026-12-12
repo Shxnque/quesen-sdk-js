@@ -19,7 +19,7 @@ const verdict = await q.validate({
   scam_keyword_count: 4,
 });
 
-if (verdict.decision === "SKIP") return; // respect the deterministic answer
+if (verdict.decision !== "PROCEED") return; // act only on PROCEED: REVIEW and SKIP both stop here
 ```
 
 > **Why deterministic?** No LLM, no randomness. Same input in, same decision out.
