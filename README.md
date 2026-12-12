@@ -301,3 +301,23 @@ yarn install
 yarn test           # vitest
 yarn build          # emit dist/ (tsc)
 ```
+
+## Execution grants (enforcement)
+
+A decision is advice. Where an action must not run without approval, the executor demands a
+grant: a signed, single-use permission for one exact action, issued only on `PASS`.
+
+```ts
+import { requestGrant, runWithGrant, audienceFor, GrantRefused } from "quesen-sdk";
+
+const base = "https://api.senueren.co.za";
+// Agent
+const { grant } = await requestGrant({ baseUrl: base, apiKey: AGENT_KEY }, tscContext, action, EXECUTOR_AUDIENCE);
+// Executor (EXECUTOR_AUDIENCE === audienceFor(EXECUTOR_KEY))
+await runWithGrant({ baseUrl: base, apiKey: EXECUTOR_KEY }, grant, action, doTheAction);
+```
+
+`runWithGrant` never calls the function unless the engine confirmed the consumption. A
+timeout or network error throws `GrantNotConsumed`. An offline `verifyGrantSignature` shows
+who issued a grant, not that it is unused: always consume. The hosted engine supports
+grants; these helpers are in the repository and not yet in a published release.

@@ -116,3 +116,8 @@ export {
 export type { ReferenceResult, EvaluateOptions, Registry } from "./reference.js";
 
 export const VERSION = "0.9.0";
+export {
+  GrantError, GrantRefused, GrantNotConsumed, ISSUE_CODES, CONSUME_CODES,
+  audienceFor, requestGrant, consumeGrant, runWithGrant, grantPayload, verifyGrantSignature,
+} from "./grants.js";
+export type { GrantEnvelope, GrantAction, GrantClientOptions } from "./grants.js";

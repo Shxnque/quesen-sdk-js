@@ -4,6 +4,17 @@ All notable changes to `quesen-sdk` (JavaScript / TypeScript) will be documented
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] · Execution grants
+
+### Added
+- `requestGrant`, `consumeGrant`, the executor guard `runWithGrant`, `audienceFor`,
+  `grantPayload`, offline `verifyGrantSignature` against `GET /tsc/grants/keys`, and typed
+  errors `GrantRefused`, `GrantNotConsumed`, `GrantError` carrying the engine's refusal
+  code. Every failure, including a timeout or network error, throws: the guarded function
+  never runs without a confirmed consumption.
+- Shared test vector `tests/fixtures/execution_grant.json` (TEST key), also run by the
+  Python SDK.
+
 ## [0.9.0] — 2026-12-06 · Receipt authentication enforced; evaluator brought to engine 1.11.0
 
 ### Security
