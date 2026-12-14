@@ -251,8 +251,8 @@ Requires the Quesen server to be started with `QUESEN_ONCHAIN_ENABLED=true`
 and per-chain `QUESEN_ONCHAIN_RPC_<SLUG>` set.
 
 > **On the hosted engine** (`https://api.senueren.co.za`) enrichment runs only for the
-> chains listed at `GET /version` under `onchain_configured_chains` (Optimism on
-> 2026-12-14). Any other chain returns `onchain_enrichment.status: "no_config"`.
+> chains listed at `GET /version` under `onchain_configured_chains` (Ethereum and
+> Optimism on 2026-12-14). Any other chain returns `onchain_enrichment.status: "no_config"`.
 
 ```ts
 const verdict = await q.validate({
