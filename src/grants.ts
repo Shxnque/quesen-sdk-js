@@ -26,7 +26,13 @@ export const ISSUE_CODES = [
 export const CONSUME_CODES = [
   "grant_already_consumed", "grant_expired", "grant_not_yet_valid", "grant_revoked", "grant_unknown",
   "audience_mismatch", "action_mismatch", "grant_signature_invalid", "grant_malformed",
+  "assurance_insufficient",
 ] as const;
+export const SANDBOX_ASSURANCE = "sandbox_self_attested";
+export type ConsumeOptions = {
+  /** Accept a grant that rests on sandbox self-attestation. Evaluation executors only. */
+  allowSandboxSelfAttested?: boolean;
+};
 
 /** A grant was not issued or not consumed. The action must not run. */
 export class GrantError extends QuesenError {
@@ -125,7 +131,25 @@ export async function consumeGrant(
   opts: GrantClientOptions,
   grant: GrantEnvelope,
   action: GrantAction,
+  consumeOpts: ConsumeOptions = {},
 ): Promise<Record<string, unknown>> {
+  // A grant labelled sandbox_self_attested is evaluation evidence, not independent
+  // authority. Refused before any network call. The label is inside the signed payload,
+  // so stripping it invalidates the signature at consume.
+  if (!consumeOpts.allowSandboxSelfAttested) {
+    let assurance: unknown;
+    try {
+      assurance = grantPayload(grant).assurance;
+    } catch {
+      throw new GrantNotConsumed("grant payload is not readable", { code: "grant_malformed" });
+    }
+    if (assurance === SANDBOX_ASSURANCE) {
+      throw new GrantNotConsumed(
+        "grant rests on sandbox self-attestation; refused (set allowSandboxSelfAttested only in an evaluation executor)",
+        { code: "assurance_insufficient" },
+      );
+    }
+  }
   let res: { status: number; body: unknown };
   try {
     res = await post(opts, "/tsc/grants/consume", { grant, action });
@@ -143,9 +167,10 @@ export async function runWithGrant<T>(
   grant: GrantEnvelope | undefined | null,
   action: GrantAction,
   fn: () => T | Promise<T>,
+  consumeOpts: ConsumeOptions = {},
 ): Promise<T> {
   if (!grant) throw new GrantNotConsumed("no grant supplied", { code: "grant_missing" });
-  await consumeGrant(opts, grant, action);
+  await consumeGrant(opts, grant, action, consumeOpts);
   return fn();
 }
 

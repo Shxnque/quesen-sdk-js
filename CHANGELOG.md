@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] · Execution grants
 
+### Changed (2026-12-14)
+- **Sandbox self-attested grants are refused by default.** `consumeGrant` and `runWithGrant`
+  throw `GrantNotConsumed` with code `assurance_insufficient` before any network call when
+  the grant's signed payload carries `assurance: "sandbox_self_attested"`. An evaluation
+  executor opts in with `{ allowSandboxSelfAttested: true }`.
+
 ### Added
 - `requestGrant`, `consumeGrant`, the executor guard `runWithGrant`, `audienceFor`,
   `grantPayload`, offline `verifyGrantSignature` against `GET /tsc/grants/keys`, and typed

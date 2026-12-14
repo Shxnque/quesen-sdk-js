@@ -63,6 +63,18 @@ describe("execution grants", () => {
     expect(ran).toBe(0);
   });
 
+  it("a sandbox self-attested grant is refused before any network call unless allowed", async () => {
+    const labelled = { ...V.grant, payload_b64: Buffer.from(JSON.stringify({ grant_type: "execution-grant", assurance: "sandbox_self_attested" })).toString("base64url") };
+    let calls = 0;
+    const counting = (async () => { calls += 1; return new Response(JSON.stringify({ consumed: true }), { status: 200 }); }) as unknown as typeof fetch;
+    let ran = 0;
+    await expect(runWithGrant(opts(counting), labelled, V.action, () => { ran += 1; })).rejects.toMatchObject({ code: "assurance_insufficient" });
+    expect(calls).toBe(0);
+    expect(ran).toBe(0);
+    expect(await runWithGrant(opts(counting), labelled, V.action, () => 7, { allowSandboxSelfAttested: true })).toBe(7);
+    expect(calls).toBe(1);
+  });
+
   it("the guard runs the action after a confirmed consumption", async () => {
     expect(await runWithGrant(opts(reply(200, { consumed: true })), V.grant, V.action, () => 42)).toBe(42);
   });
