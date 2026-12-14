@@ -250,10 +250,9 @@ Pass `chain` + `contract_address` to enable deterministic on-chain enrichment.
 Requires the Quesen server to be started with `QUESEN_ONCHAIN_ENABLED=true`
 and per-chain `QUESEN_ONCHAIN_RPC_<SLUG>` set.
 
-> **Not available on the hosted engine.** `https://api.senueren.co.za` runs with on-chain
-> enrichment switched off (`GET /version` reports `onchain_enabled: false`) and no plan
-> includes it. On the hosted engine `onchain_enrichment` is always `null`. The example
-> below applies only to a self-run engine with the feature enabled.
+> **On the hosted engine** (`https://api.senueren.co.za`) enrichment runs only for the
+> chains listed at `GET /version` under `onchain_configured_chains` (Optimism on
+> 2026-12-14). Any other chain returns `onchain_enrichment.status: "no_config"`.
 
 ```ts
 const verdict = await q.validate({
