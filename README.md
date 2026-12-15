@@ -40,6 +40,32 @@ npm i quesen-sdk           # or: yarn add quesen-sdk / bun add quesen-sdk
 
 ---
 
+## Verifying the package
+
+Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml) on GitHub
+Actions. The workflow records Sigstore-signed build provenance for the package tarball and
+publishes through npm Trusted Publishing, so no npm token exists to steal. Provenance binds the
+tarball's SHA-256 to this repository, the workflow file and the commit it was built from.
+
+Check what you installed:
+
+```bash
+npm audit signatures                     # registry signatures and provenance of installed packages
+```
+
+Or check the tarball itself (needs the [GitHub CLI](https://cli.github.com)):
+
+```bash
+npm pack quesen-sdk
+gh attestation verify quesen-sdk-*.tgz --repo Shxnque/quesen-sdk-js
+```
+
+A tarball with no attestation fails that command. Version 0.8.0 and earlier were published by
+hand and carry none; the release notes of each later version say whether it was built by the
+workflow.
+
+---
+
 ## 30-second agent firewall (copy-paste, no signup)
 
 `QuesenFirewall.sandbox()` self-serves a **free** sandbox key (no signup, no card),
